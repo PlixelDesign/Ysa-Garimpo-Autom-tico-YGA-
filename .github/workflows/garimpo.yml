@@ -38,3 +38,12 @@ jobs:
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           CI: true
         run: node garimpo-worker.js
+
+      - name: 🐞 Anexa páginas que vieram sem produtos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-paginas-ml
+          path: debug/
+          if-no-files-found: ignore
+          retention-days: 7
