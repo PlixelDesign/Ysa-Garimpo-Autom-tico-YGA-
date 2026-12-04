@@ -102,7 +102,34 @@ async function abrirBusca(page, slug, pagina) {
     waitUntil: 'domcontentloaded',
     timeout: 45000
   });
-  await page.waitForSelector('.poly-card', { timeout: 20000 });
+  try {
+    await page.waitForSelector('.poly-card', { timeout: 20000 });
+  } catch (err) {
+    await registrarPaginaSemProdutos(page, slug);
+    throw err;
+  }
+}
+
+// Mostra no log o que o ML entregou no lugar da lista (login, captcha, layout novo...)
+// e salva HTML + screenshot em debug/ para o workflow anexar como artefato
+async function registrarPaginaSemProdutos(page, slug) {
+  try {
+    const titulo = await page.title();
+    const texto = (await page.locator('body').innerText({ timeout: 5000 })).replace(/\s+/g, ' ').slice(0, 300);
+    if (page.url().includes('account-verification')) {
+      console.error('   ↳ O ML pediu login: a sessão (secret ML_SESSION) está ausente ou expirou. Renove com: node garimpo-login.js');
+      return;
+    }
+    console.error(`   ↳ URL final: ${page.url()}`);
+    console.error(`   ↳ Título: ${titulo}`);
+    console.error(`   ↳ Texto: ${texto}`);
+
+    fs.mkdirSync('debug', { recursive: true });
+    fs.writeFileSync(`debug/${slug}.html`, await page.content());
+    await page.screenshot({ path: `debug/${slug}.png`, fullPage: false });
+  } catch (err) {
+    console.error(`   ↳ Não foi possível registrar a página: ${err.message}`);
+  }
 }
 
 async function garimpar(browser, { q, category, pagina }) {
@@ -259,6 +286,7 @@ async function salvar(produtos) {
 
 async function main() {
   const browser = await chromium.launch({ headless: true });
+  console.log(loadSessionState() ? '🔐 Sessão do ML carregada' : '⚠️ Sem sessão do ML: o Mercado Livre costuma exigir login para robôs');
   const buscas = sortearBuscas();
   let todos = [];
   let falhas = 0;
