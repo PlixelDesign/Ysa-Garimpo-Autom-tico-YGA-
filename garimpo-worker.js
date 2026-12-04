@@ -116,6 +116,10 @@ async function registrarPaginaSemProdutos(page, slug) {
   try {
     const titulo = await page.title();
     const texto = (await page.locator('body').innerText({ timeout: 5000 })).replace(/\s+/g, ' ').slice(0, 300);
+    if (page.url().includes('account-verification')) {
+      console.error('   ↳ O ML pediu login: a sessão (secret ML_SESSION) está ausente ou expirou. Renove com: node garimpo-login.js');
+      return;
+    }
     console.error(`   ↳ URL final: ${page.url()}`);
     console.error(`   ↳ Título: ${titulo}`);
     console.error(`   ↳ Texto: ${texto}`);
@@ -282,6 +286,7 @@ async function salvar(produtos) {
 
 async function main() {
   const browser = await chromium.launch({ headless: true });
+  console.log(loadSessionState() ? '🔐 Sessão do ML carregada' : '⚠️ Sem sessão do ML: o Mercado Livre costuma exigir login para robôs');
   const buscas = sortearBuscas();
   let todos = [];
   let falhas = 0;
