@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Product } from '../types/product';
-import { getCopyText, hasAffiliateLink } from '../utils/copy';
+import { getAffiliateLink, getCopyText, hasManualAffiliateLink } from '../utils/copy';
 import { X, Save, Copy, Check, ExternalLink } from 'lucide-react';
 
 interface QuickEditModalProps {
@@ -23,7 +23,7 @@ export const QuickEditModal: React.FC<QuickEditModalProps> = ({
   useEffect(() => {
     if (product) {
       setEditedCopy(getCopyText(product));
-      setEditedLink(hasAffiliateLink(product) ? product.affiliateLink : '');
+      setEditedLink(hasManualAffiliateLink(product) ? product.affiliateLink : '');
     }
   }, [product]);
 
@@ -33,7 +33,9 @@ export const QuickEditModal: React.FC<QuickEditModalProps> = ({
   const isLinkValid = /^https?:\/\/\S+$/i.test(trimmedLink) && trimmedLink !== product.originalLink;
   // Copy idêntica à gerada automaticamente não é salva: assim o preço continua atualizando sozinho
   const copyToSave = editedCopy.trim() === getCopyText({ ...product, copyText: '' }).trim() ? '' : editedCopy;
+  // Campo vazio = link automático com a identificação de afiliada da Ysa
   const linkToSave = isLinkValid ? trimmedLink : product.originalLink;
+  const canCopy = !trimmedLink || isLinkValid;
 
   const handleSave = () => {
     onSave(product.id, copyToSave, linkToSave);
@@ -81,19 +83,19 @@ export const QuickEditModal: React.FC<QuickEditModalProps> = ({
         {/* Corpo do Modal - Área de Edição */}
         <div className="py-4 flex-1 overflow-y-auto">
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-            Seu Link de Afiliado (meli.la):
+            Link de Afiliado (opcional):
           </label>
           <input
             type="url"
             value={editedLink}
             onChange={(e) => setEditedLink(e.target.value)}
-            placeholder="https://meli.la/..."
+            placeholder={getAffiliateLink({ ...product, affiliateLink: product.originalLink })}
             className={`w-full p-3 rounded-xl border text-xs font-mono focus:ring-2 focus:ring-amber-400 focus:outline-none ${
               trimmedLink && !isLinkValid ? 'border-rose-400 bg-rose-50' : 'border-slate-300'
             }`}
           />
           <p className="text-xs text-slate-500 mt-1.5 mb-4">
-            Abra o{' '}
+            Vazio = o painel gera o link de afiliada da Ysa sozinho. Para usar um meli.la, abra o{' '}
             <a
               href={product.originalLink}
               target="_blank"
@@ -102,7 +104,7 @@ export const QuickEditModal: React.FC<QuickEditModalProps> = ({
             >
               anúncio <ExternalLink className="w-3 h-3" />
             </a>{' '}
-            logada no Mercado Livre, clique em "Compartilhar" na barra de afiliados e cole o link aqui. Sem ele, a venda não gera comissão.
+            logada no Mercado Livre, clique em "Compartilhar" na barra de afiliados e cole o link aqui.
           </p>
 
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
@@ -125,8 +127,8 @@ export const QuickEditModal: React.FC<QuickEditModalProps> = ({
         <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
           <button
             onClick={handleCopyNow}
-            disabled={!isLinkValid}
-            title={isLinkValid ? undefined : 'Cole um link de afiliado válido primeiro'}
+            disabled={!canCopy}
+            title={canCopy ? undefined : 'Link inválido: corrija ou deixe o campo vazio'}
             className={`px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               copied
                 ? 'bg-emerald-600 text-white'
